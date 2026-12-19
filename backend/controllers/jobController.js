@@ -10,10 +10,18 @@ const getJobs = async (req, res) => {
   }
 };
 
+// Keep ownership, identifiers and timestamps under server control.
+const editable = ["companyName", "role", "status", "applicationLink",
+  "resumeVersion", "appliedDate", "notes"];
+
+function jobFields(body) {
+  return Object.fromEntries(Object.entries(body ?? {}).filter(([key]) => editable.includes(key)));
+}
+
 // @route POST /api/jobs
 const createJob = async (req, res) => {
   try {
-    const job = await Job.create({ ...req.body, user: req.user._id });
+    const job = await Job.create({ ...jobFields(req.body), user: req.user._id });
     res.status(201).json(job);
   } catch (error) {
     res.status(400).json({ message: error.message });
@@ -23,10 +31,13 @@ const createJob = async (req, res) => {
 // @route PUT /api/jobs/:id
 const updateJob = async (req, res) => {
   try {
-    delete req.body.user; // nobody can reassign a job to another user
+    const changes = jobFields(req.body);
+    if (!Object.keys(changes).length) {
+      return res.status(400).json({ message: "Provide at least one editable field" });
+    }
     const updatedJob = await Job.findOneAndUpdate(
       { _id: req.params.id, user: req.user._id },
-      req.body,
+      changes,
       { new: true, runValidators: true },
     );
     if (!updatedJob) {
