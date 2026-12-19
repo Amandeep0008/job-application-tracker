@@ -1,53 +1,29 @@
 import { useState } from "react";
-import { createJob } from "../services/api";
+import { stages } from "../pipeline";
 
-const JobForm = ({ onJobAdded }) => {
-  const [companyName, setCompanyName] = useState("");
+export default function JobForm({ onAdd, busy }) {
+  const [company, setCompany] = useState("");
   const [role, setRole] = useState("");
   const [status, setStatus] = useState("Applied");
 
-  const handleSubmit = async (e) => {
+  async function submit(e) {
     e.preventDefault();
-    try {
-      const newJob = await createJob({ companyName, role, status });
-      onJobAdded(newJob);
-      setCompanyName("");
+    if (!company.trim() || !role.trim() || busy) return;
+    if (await onAdd({ companyName: company.trim(), role: role.trim(), status })) {
+      setCompany("");
       setRole("");
-    } catch (error) {
-      console.error("Failed to add job", error);
+      setStatus("Applied");
     }
-  };
+  }
 
-  return (
-    <form onSubmit={handleSubmit} className="job-form">
-      <input
-        type="text"
-        placeholder="Company Name (e.g. Google)"
-        value={companyName}
-        onChange={(e) => setCompanyName(e.target.value)}
-        required
-      />
-      <input
-        type="text"
-        placeholder="Role (e.g. Backend Engineer)"
-        value={role}
-        onChange={(e) => setRole(e.target.value)}
-        required
-      />
-      <select value={status} onChange={(e) => setStatus(e.target.value)}>
-        <option value="Wishlist">Wishlist</option>
-        <option value="Applied">Applied</option>
-        <option value="Assessment">Assessment</option>
-        <option value="Interviewing">Interviewing</option>
-        <option value="Offered">Offered</option>
-        <option value="Rejected">Rejected</option>
-      </select>
-      <button type="submit">Add Job</button>
-    </form>
-  );
-};
-<button type="submit" className="btn-primary">
-  Add Job
-</button>;
-
-export default JobForm;
+  return <form className="job-form" onSubmit={submit}>
+    <label>Company<input required maxLength={120} value={company} placeholder="Company name"
+      onChange={e => setCompany(e.target.value)} disabled={busy} /></label>
+    <label>Role<input required maxLength={120} value={role} placeholder="Job title"
+      onChange={e => setRole(e.target.value)} disabled={busy} /></label>
+    <label>Stage<select value={status} onChange={e => setStatus(e.target.value)} disabled={busy}>
+      {stages.map(name => <option key={name}>{name}</option>)}
+    </select></label>
+    <button disabled={busy || !company.trim() || !role.trim()}>Add application</button>
+  </form>;
+}
